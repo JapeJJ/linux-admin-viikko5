@@ -96,7 +96,37 @@
      Replication does not replace backups, because deleted messages would also disappear from B.</p></p>
 
   <h2>Test results</h2>
-  <p>vaiheessa</p>
+  <table>
+    <tr><th>Test</th><th>Result</th></tr>
+    <tr><td>/viikko5/ is public and the local model replies</td>
+        <td>OK. The chat answers from qwen2.5:1.5b running on the server.</td></tr>
+    <tr><td>Conversation survives a page reload</td>
+        <td>OK. The session id is kept in sessionStorage and the history is loaded from MariaDB.</td></tr>
+    <tr><td>New browser session starts empty</td>
+        <td>OK. A new tab or private window gets a new session id and an empty conversation.</td></tr>
+    <tr><td>Model server and app server not reachable from the internet</td>
+        <td>OK. curl -m 5 http://195.148.22.86:11434/api/tags from my own computer failed
+            (connection timed out). ss -ltnp shows Ollama only on 127.0.0.1 and the app uses a
+            Unix socket.</td></tr>
+    <tr><td>Failing test is not deployed</td>
+        <td>OK. Run <a href="https://github.com/JapeJJ/linux-admin-viikko5/actions/runs/46295077716">#3</a>
+            failed in pytest, the deploy job was skipped and /health stayed at 33428b7.</td></tr>
+    <tr><td>Reboot of server A</td>
+        <td>OK. After sudo reboot uptime was 1 minute, nginx, mariadb, ollama, chatapp and
+            viikko2 were active, /health still returned 3be038a and the chat answered again.</td></tr>
+    <tr><td>Earlier weeks still work</td>
+        <td>OK. /viikko2/ and /viikko3/ work after every deployment and after the reboot.</td></tr>
+  </table>
+
+  <h3>Deployments</h3>
+  <table>
+    <tr><th>Run</th><th>Commit</th><th>Result</th><th>/health</th></tr>
+    <tr><td>#1</td><td>lisätty git actions ja CI/CD</td><td>deployed</td><td>874d2f8</td></tr>
+    <tr><td>#2</td><td>lisätty readme ja docs</td><td>deployed</td><td>33428b7</td></tr>
+    <tr><td>#3</td><td>rikotaan tarkotuksella health test, pipeline testiin</td><td>tests failed, not deployed</td><td>stayed 33428b7</td></tr>
+    <tr><td>#4</td><td>Revert rikotaan tarkotuksella health test, pipeline testiin</td><td>deployed</td><td>fd6ceec</td></tr>
+    <tr><td>#5</td><td>Lisätty docs vastauksia</td><td>deployed</td><td>3be038a</td></tr>
+  </table>
 
   <h2>Evidence from the server</h2>
   <h3>systemctl status chatapp / systemctl show chatapp -p User -p Group</h3>
@@ -164,6 +194,6 @@ Swap:             0B          0B          0B</pre>
      chat app does not appear at all because Gunicorn uses a Unix socket instead of a TCP port.</p>
 
   <h2>Something I learned</h2>
-  <p>vaiheessa</p>
+  <p>Finnish language doesn't work vwey well with a small llm but works fine with english, also the app doesn't show on ss -ltnp list at all cause it doesn't use a tcp-port.</p>
 </body>
 </html>
