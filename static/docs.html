@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Week 5 - Documentation</title>
+  <style>
+    body { max-width: 900px; margin: 40px auto; padding: 0 20px;
+           font-family: sans-serif; line-height: 1.6;
+           background: #000000; color: #ffffff; }
+    h1, h2 { color: #ff3333; }
+    a { color: #ff6666; }
+    code { background: #1a1a1a; }
+    pre { background: #1a1a1a; padding: 12px; white-space: pre-wrap; }
+    .todo { color: #ffcc00; }
+  </style>
+</head>
+<body>
+  <h1>Week 5: CI/CD and LLM chat</h1>
+
+  <h2>Links</h2>
+  <ul>
+    <li>Chat: <a href="http://195.148.22.86/viikko5/">http://195.148.22.86/viikko5/</a></li>
+    <li>Health: <a href="http://195.148.22.86/viikko5/health">http://195.148.22.86/viikko5/health</a></li>
+    <li>Repository and Actions runs: <a href="https://github.com/JapeJJ/linux-admin-viikko5">github.com/JapeJJ/linux-admin-viikko5</a></li>
+  </ul>
+
+  <h2>Request path</h2>
+  <p>The browser sends a request to Nginx on port 80. Nginx forwards /viikko5/ requests
+     through a Unix socket to Gunicorn and the Flask app. The app asks the Ollama model
+     on localhost for a reply and stores the messages in MariaDB.</p>
+
+<h2>Pipeline</h2>
+  <p><strong>Every push and pull request</strong> runs the test job:
+     ruff check . (linter), pytest (Ollama and the database are mocked)
+     and bash -n scripts/*.sh.</p>
+  <p><strong>Push to main:</strong> the deploy job runs only if the tests pass
+     (needs: test), so a failing test prevents deployment. It copies the code to
+     /opt/chatapp/app with rsync and runs scripts/deploy.sh &lt;commit SHA&gt;, which
+     installs the dependencies, writes the SHA to a REVISION file, applies the database schema,
+     installs the Nginx snippet, tests it with nginx -t (restores the old one if it fails),
+     reloads Nginx and restarts only chatapp.service.</p>
+  <p><strong>Verification:</strong> deploy.sh asks Gunicorn through the socket that
+     /health returns the new SHA and fails the workflow if it does not. After that a public
+     smoke test checks that http://195.148.22.86/viikko5/health returns the same
+     github.sha, the chat page loads and static/app.js is served.</p>
+
+  <h2>Users, permissions and secrets</h2>
+  <table>
+    <tr><th>Linux user</th><th>Purpose</th></tr>
+    <tr><td>chatapp</td><td>System user without login shell (/usr/sbin/nologin). Runs the app under systemd.</td></tr>
+    <tr><td>ubuntu</td><td>Deploy user. GitHub Actions logs in with its own SSH key and owns /opt/chatapp.</td></tr>
+    <tr><td>www-data</td><td>Nginx. Added to the chatapp group so it can use the socket.</td></tr>
+    <tr><td>ollama</td><td>Created by the Ollama installer, runs the model server.</td></tr>
+  </table>
+  <table>
+    <tr><th>File</th><th>Owner</th><th>Permissions</th></tr>
+    <tr><td>/opt/chatapp/app</td><td>ubuntu:ubuntu</td><td>dirs 755, files 644 (set by rsync)</td></tr>
+    <tr><td>/etc/chatapp/chatapp.env</td><td>root:chatapp</td><td>640, readable only by root and the service user</td></tr>
+    <tr><td>/run/chatapp/gunicorn.sock</td><td>chatapp:chatapp</td><td>770 (Gunicorn --umask 007), no access for others</td></tr>
+  </table>
+  <p><strong>Database user:</strong> chatapp@localhost has only SELECT, INSERT
+     on the chatapp database, because the app only reads and adds messages.
+     The schema is applied by deploy.sh as the database root user.</p>
+  <p><strong>Secrets:</strong> the database password was generated on the server with
+     openssl rand and is stored only in /etc/chatapp/chatapp.env.
+     GitHub Actions uses a separate SSH key pair (not my personal key). Its private key and the
+     server's host key are stored as the GitHub secrets CPOUTA_SSH_KEY and
+     CPOUTA_KNOWN_HOSTS.</p>
+  <p><strong>Security implications:</strong> GitHub's runners use changing IP addresses, so SSH port 22
+     stays open to all addresses in the cPouta security group. Login is still possible only with a key.
+     The deploy key logs in as ubuntu, which has sudo, so a leaked key would give full access to the
+     server. It can be revoked by removing it from ~/.ssh/authorized_keys without touching
+     my own key.</p>
+
+  <h2>How /viikko5/ was added to Nginx</h2>
+  <p>I added one line by hand to the existing site /etc/nginx/sites-available/default,
+     after the /viikko2/ block: include snippets/chatapp.conf; (a backup was
+     saved as default.bak-w5). The snippet contains only location blocks for
+     /viikko5/, not a server block of its own. deploy.sh updates only the snippet file and
+     never edits the site file, so the pages from earlier weeks keep working.</p>
+
+  <h2>Model, memory and disk</h2>
+  <p>Server A (standard.large) has 7.6 GiB of RAM (6.9 GiB available before installing the model)
+     and 74 GB of free disk. I chose qwen2.5:1.5b (986 MB), which fits easily, so no swap
+     or resize was needed. It answers well in English, but its Finnish is poor, which is a limitation
+     of small models.</p>
+
+  <h2>Replication to server B</h2>
+  <p>vaiheessa</p>
+
+  <h2>Test results</h2>
+  <p>vaiheessa</p>
+
+  <h2>Evidence from the server</h2>
+  <p>vaiheessa</p>
+
+  <h2>Something I learned</h2>
+  <p>vaiheessa</p>
+</body>
+</html>
